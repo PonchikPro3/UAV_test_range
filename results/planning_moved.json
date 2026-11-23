@@ -1,0 +1,9 @@
+{
+  "test_id": "R-001",
+  "ready": false,
+  "can_book": false,
+  "document_failures": [
+    "CHECKLIST"
+  ],
+  "conflicts": []
+}
