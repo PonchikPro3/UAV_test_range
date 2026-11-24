@@ -1,20 +1,33 @@
 """Verify both planners and the procedural telemetry analysis."""
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parent
 
 
 def run(command):
-    result = subprocess.run([str(p) for p in command], cwd=ROOT, text=True, encoding="utf-8",
-                            capture_output=True)
+    command = [str(part) for part in command]
+    try:
+        result = subprocess.run(command, cwd=ROOT, text=True, encoding="utf-8",
+                                errors="replace", capture_output=True)
+    except OSError as error:
+        raise RuntimeError(f"Could not start {command[0]}: {error}") from error
+    stdout, stderr = result.stdout.strip(), result.stderr.strip()
     if result.returncode:
-        raise RuntimeError(result.stdout + result.stderr)
-    return result.stdout.strip(), result.stderr.strip()
+        details = [f"Command failed (exit {result.returncode}): {subprocess.list2cmdline(command)}"]
+        if stdout:
+            details.append(f"stdout:\n{stdout}")
+        if stderr:
+            details.append(f"stderr:\n{stderr}")
+        raise RuntimeError("\n".join(details))
+    return stdout, stderr
 
 
 def write_json(path, value):
@@ -62,17 +75,7 @@ def planning_examples(java, build, results):
     return procedural, object_oriented
 
 
-def main():
-    javac = os.environ.get("JAVAC") or shutil.which("javac")
-    if not javac:
-        raise SystemExit("Install JDK 11+ or set JAVAC to its compiler path")
-    java = Path(javac).resolve().with_name("java.exe" if os.name == "nt" else "java")
-    if not java.exists():
-        raise SystemExit("java must belong to the same JDK as javac")
-    build = ROOT / "build"
-    results = ROOT / "results"
-    build.mkdir(exist_ok=True)
-    results.mkdir(exist_ok=True)
+def generate_results(javac, java, build, results):
     run([javac, "-encoding", "UTF-8", "--release", "11", "-d", build,
          ROOT / "backend/ProceduralAlgorithms.java", ROOT / "backend/AlgorithmChecks.java",
          ROOT / "backend/PlanningService.java", ROOT / "backend/ObjectOrientedPlanning.java"])
@@ -89,5 +92,36 @@ def main():
     print(analysis)
 
 
+def publish_run(javac, java, runs):
+    runs.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    destination = runs / f"{timestamp}-{uuid4().hex}"
+    with TemporaryDirectory(prefix=".in-progress-", dir=runs) as temporary:
+        workspace = Path(temporary)
+        build = workspace / "build"
+        build.mkdir()
+        results = workspace / "results"
+        results.mkdir()
+        generate_results(javac, java, build, results)
+        # Publish all files at once on the same volume, with verification.json already present.
+        results.rename(destination)
+    return destination
+
+
+def main():
+    javac = os.environ.get("JAVAC") or shutil.which("javac")
+    if not javac:
+        raise SystemExit("Install JDK 11+ or set JAVAC to its compiler path")
+    javac = Path(javac).resolve()
+    java = javac.with_name("java.exe" if os.name == "nt" else "java")
+    if not java.is_file():
+        raise SystemExit("java must belong to the same JDK as javac")
+    destination = publish_run(javac, java, ROOT / "results/runs")
+    print(f"Results: {destination}")
+
+
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (RuntimeError, OSError) as error:
+        raise SystemExit(str(error)) from error
