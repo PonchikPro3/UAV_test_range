@@ -57,6 +57,11 @@ class AnalyticsChecks(unittest.TestCase):
                 # Call directly because analyze(None) means use defaults in this helper.
                 module.validate_limits(limits)
 
+    def test_outside_distance_must_remain_finite(self):
+        limits = dict(LIMITS, x_min=-1.7e308, x_max=-1e308)
+        with self.assertRaisesRegex(ValueError, "Deviation outside numeric range"):
+            self.analyze("0,1e308,0,0,0,100\n", limits)
+
     def test_bad_header_rejected(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "bad.csv"

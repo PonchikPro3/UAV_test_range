@@ -1,0 +1,36 @@
+planning: {"test_id":"R-001","ready":true,"can_book":false,"document_failures":[],"conflicts":["T1:SAME_ZONE","T2:ADJACENT_INTERFERENCE","T3:SAME_UAV"]}
+planning_moved: {"test_id":"R-001","ready":false,"can_book":false,"document_failures":["CHECKLIST"],"conflicts":[]}
+planning_free: {"test_id":"R-001","ready":true,"can_book":true,"document_failures":[],"conflicts":[]}
+JAVA_CHECKS_PASSED=23
+test_bad_header_rejected (test_analytics.AnalyticsChecks.test_bad_header_rejected) ... ok
+test_bad_limits_rejected (test_analytics.AnalyticsChecks.test_bad_limits_rejected) ... ok
+test_bad_protocol_id (test_analytics.AnalyticsChecks.test_bad_protocol_id) ... ok
+test_bad_rows_rejected (test_analytics.AnalyticsChecks.test_bad_rows_rejected) ... ok
+test_bom_and_crlf (test_analytics.AnalyticsChecks.test_bom_and_crlf) ... ok
+test_demo (test_analytics.AnalyticsChecks.test_demo) ... ok
+test_equal_thresholds_pass (test_analytics.AnalyticsChecks.test_equal_thresholds_pass) ... ok
+test_lower_bound_passes (test_analytics.AnalyticsChecks.test_lower_bound_passes) ... ok
+test_outside_distance_must_remain_finite (test_analytics.AnalyticsChecks.test_outside_distance_must_remain_finite) ... ok
+test_protocol (test_analytics.AnalyticsChecks.test_protocol) ... ok
+test_approval_and_reopening_preserve_the_normalized_report_and_source (test_range_workflow.WorkflowTests.test_approval_and_reopening_preserve_the_normalized_report_and_source) ... ok
+test_conflicts_and_expired_free_slot_write_no_booking (test_range_workflow.WorkflowTests.test_conflicts_and_expired_free_slot_write_no_booking) ... ok
+test_document_checks_roles_types_and_missing_requirements (test_range_workflow.WorkflowTests.test_document_checks_roles_types_and_missing_requirements) ... ok
+test_invalid_csv_rolls_back_first_import_and_replacement (test_range_workflow.WorkflowTests.test_invalid_csv_rolls_back_first_import_and_replacement) ... ok
+test_invalid_time_is_rejected_before_planning (test_range_workflow.WorkflowTests.test_invalid_time_is_rejected_before_planning) ... ok
+test_parallel_requests_cannot_book_the_same_slot (test_range_workflow.WorkflowTests.test_parallel_requests_cannot_book_the_same_slot) ... ok
+test_registration_persists_and_checks_aircraft_ownership (test_range_workflow.WorkflowTests.test_registration_persists_and_checks_aircraft_ownership) ... ok
+test_reschedule_rechecks_and_preserves_old_slot_on_denial (test_range_workflow.WorkflowTests.test_reschedule_rechecks_and_preserves_old_slot_on_denial) ... ok
+test_sqlite_enforces_parent_links_and_bounds (test_range_workflow.WorkflowTests.test_sqlite_enforces_parent_links_and_bounds) ... ok
+test_start_rechecks_revoked_document (test_range_workflow.WorkflowTests.test_start_rechecks_revoked_document) ... ok
+test_failure_labels_stdout_and_stderr (test_run_demo.CommandTests.test_failure_labels_stdout_and_stderr) ... ok
+test_silent_failure_names_command_and_exit_code (test_run_demo.CommandTests.test_silent_failure_names_command_and_exit_code) ... ok
+test_success_returns_both_streams (test_run_demo.CommandTests.test_success_returns_both_streams) ... ok
+test_failure_after_intermediate_write_preserves_previous_run (test_run_demo.PublicationTests.test_failure_after_intermediate_write_preserves_previous_run) ... ok
+test_repeated_success_keeps_both_complete_runs (test_run_demo.PublicationTests.test_repeated_success_keeps_both_complete_runs) ... ok
+
+----------------------------------------------------------------------
+Ran 25 tests in 4.224s
+
+OK
+samples=5; violations=4; result=FAILED
+Results: results/runs/20261215T104617Z-fb8207c3be1a4d29b052263a8a519a7f

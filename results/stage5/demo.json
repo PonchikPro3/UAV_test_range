@@ -1,0 +1,710 @@
+{
+  "version": "0.5.0",
+  "python": "3.12.16",
+  "sqlite": "3.55.0",
+  "checks": {
+    "integrity": "ok",
+    "foreign_key_errors": 0,
+    "counts": {
+      "samples": 5,
+      "violations": 4,
+      "protocols": 1
+    },
+    "tables": [
+      "aircraft",
+      "application",
+      "checklist_requirement",
+      "document_check",
+      "organization",
+      "protocol",
+      "scenario",
+      "telemetry_sample",
+      "test_run",
+      "user_account",
+      "violation",
+      "zone",
+      "zone_neighbor"
+    ],
+    "slot_plan": [
+      "SEARCH test_run USING INDEX test_run_active_interval (start_at<?)"
+    ]
+  },
+  "steps": [
+    {
+      "step": "init",
+      "args": [
+        "init",
+        "--demo"
+      ],
+      "exit_code": 0,
+      "response": {
+        "schema_version": 1,
+        "demo_catalog": true
+      },
+      "error": ""
+    },
+    {
+      "step": "register",
+      "args": [
+        "submit",
+        "R-001",
+        "CLIENT-1",
+        "UAV-01",
+        "STANDARD"
+      ],
+      "exit_code": 0,
+      "response": {
+        "application_id": "R-001",
+        "status": "SUBMITTED"
+      },
+      "error": ""
+    },
+    {
+      "step": "document-PILOT",
+      "args": [
+        "document",
+        "R-001",
+        "PILOT",
+        "OP-1",
+        "--file",
+        "demo:PILOT",
+        "--expires",
+        "2026-12-31T23:59:59+03:00"
+      ],
+      "exit_code": 0,
+      "response": {
+        "application_id": "R-001",
+        "document_type": "PILOT",
+        "approved": true,
+        "expires_at": "2026-12-31T20:59:59.000000+00:00"
+      },
+      "error": ""
+    },
+    {
+      "step": "document-PROGRAM",
+      "args": [
+        "document",
+        "R-001",
+        "PROGRAM",
+        "OP-1",
+        "--file",
+        "demo:PROGRAM",
+        "--expires",
+        "2026-11-03T00:00:00+03:00"
+      ],
+      "exit_code": 0,
+      "response": {
+        "application_id": "R-001",
+        "document_type": "PROGRAM",
+        "approved": true,
+        "expires_at": "2026-11-02T21:00:00.000000+00:00"
+      },
+      "error": ""
+    },
+    {
+      "step": "document-CHECKLIST",
+      "args": [
+        "document",
+        "R-001",
+        "CHECKLIST",
+        "OP-1",
+        "--file",
+        "demo:CHECKLIST",
+        "--expires",
+        "2026-11-02T11:00:00+03:00"
+      ],
+      "exit_code": 0,
+      "response": {
+        "application_id": "R-001",
+        "document_type": "CHECKLIST",
+        "approved": true,
+        "expires_at": "2026-11-02T08:00:00.000000+00:00"
+      },
+      "error": ""
+    },
+    {
+      "step": "conflicting-slot",
+      "args": [
+        "book",
+        "R-001",
+        "TEST-001",
+        "A",
+        "2026-11-02T10:00:00+03:00",
+        "2026-11-02T11:00:00+03:00",
+        "DSP-1"
+      ],
+      "exit_code": 3,
+      "response": {
+        "test_id": "TEST-001",
+        "ready": true,
+        "can_book": false,
+        "document_failures": [],
+        "conflicts": [
+          "T1:SAME_ZONE",
+          "T2:ADJACENT_INTERFERENCE",
+          "T3:SAME_UAV"
+        ]
+      },
+      "error": ""
+    },
+    {
+      "step": "free-slot-expired-document",
+      "args": [
+        "book",
+        "R-001",
+        "TEST-001",
+        "A",
+        "2026-11-02T12:00:00+03:00",
+        "2026-11-02T13:00:00+03:00",
+        "DSP-1"
+      ],
+      "exit_code": 3,
+      "response": {
+        "test_id": "TEST-001",
+        "ready": false,
+        "can_book": false,
+        "document_failures": [
+          "CHECKLIST"
+        ],
+        "conflicts": []
+      },
+      "error": ""
+    },
+    {
+      "step": "renew-checklist",
+      "args": [
+        "document",
+        "R-001",
+        "CHECKLIST",
+        "OP-1",
+        "--file",
+        "demo:CHECKLIST-2",
+        "--expires",
+        "2026-11-02T13:00:00+03:00"
+      ],
+      "exit_code": 0,
+      "response": {
+        "application_id": "R-001",
+        "document_type": "CHECKLIST",
+        "approved": true,
+        "expires_at": "2026-11-02T10:00:00.000000+00:00"
+      },
+      "error": ""
+    },
+    {
+      "step": "book-free-slot",
+      "args": [
+        "book",
+        "R-001",
+        "TEST-001",
+        "A",
+        "2026-11-02T12:00:00+03:00",
+        "2026-11-02T13:00:00+03:00",
+        "DSP-1"
+      ],
+      "exit_code": 0,
+      "response": {
+        "test_id": "TEST-001",
+        "ready": true,
+        "can_book": true,
+        "document_failures": [],
+        "conflicts": [],
+        "status": "APPROVED",
+        "rescheduled": false,
+        "start_at": "2026-11-02T09:00:00.000000+00:00",
+        "end_at": "2026-11-02T10:00:00.000000+00:00"
+      },
+      "error": ""
+    },
+    {
+      "step": "reject-move",
+      "args": [
+        "book",
+        "R-001",
+        "TEST-001",
+        "A",
+        "2026-11-02T13:00:00+03:00",
+        "2026-11-02T14:00:00+03:00",
+        "DSP-1"
+      ],
+      "exit_code": 3,
+      "response": {
+        "test_id": "TEST-001",
+        "ready": false,
+        "can_book": false,
+        "document_failures": [
+          "CHECKLIST"
+        ],
+        "conflicts": []
+      },
+      "error": ""
+    },
+    {
+      "step": "read-retained-slot",
+      "args": [
+        "show",
+        "R-001",
+        "CLIENT-1"
+      ],
+      "exit_code": 0,
+      "response": {
+        "application_id": "R-001",
+        "aircraft_id": "UAV-01",
+        "requester_id": "CLIENT-1",
+        "scenario_id": "STANDARD",
+        "status": "SCHEDULED",
+        "documents": [
+          {
+            "application_id": "R-001",
+            "document_type": "CHECKLIST",
+            "approved_by": "OP-1",
+            "approved": 1,
+            "expires_at": "2026-11-02T10:00:00.000000+00:00",
+            "file_uri": "demo:CHECKLIST-2"
+          },
+          {
+            "application_id": "R-001",
+            "document_type": "PILOT",
+            "approved_by": "OP-1",
+            "approved": 1,
+            "expires_at": "2026-12-31T20:59:59.000000+00:00",
+            "file_uri": "demo:PILOT"
+          },
+          {
+            "application_id": "R-001",
+            "document_type": "PROGRAM",
+            "approved_by": "OP-1",
+            "approved": 1,
+            "expires_at": "2026-11-02T21:00:00.000000+00:00",
+            "file_uri": "demo:PROGRAM"
+          }
+        ],
+        "tests": [
+          {
+            "test_id": "TEST-001",
+            "application_id": "R-001",
+            "zone_id": "A",
+            "scheduled_by": "DSP-1",
+            "start_at": "2026-11-02T09:00:00.000000+00:00",
+            "end_at": "2026-11-02T10:00:00.000000+00:00",
+            "status": "APPROVED",
+            "started_by": null,
+            "started_at": null,
+            "protocol_status": null,
+            "result": null
+          }
+        ]
+      },
+      "error": ""
+    },
+    {
+      "step": "renew-for-move",
+      "args": [
+        "document",
+        "R-001",
+        "CHECKLIST",
+        "OP-1",
+        "--file",
+        "demo:CHECKLIST-3",
+        "--expires",
+        "2026-11-02T14:00:00+03:00"
+      ],
+      "exit_code": 0,
+      "response": {
+        "application_id": "R-001",
+        "document_type": "CHECKLIST",
+        "approved": true,
+        "expires_at": "2026-11-02T11:00:00.000000+00:00"
+      },
+      "error": ""
+    },
+    {
+      "step": "move-booking",
+      "args": [
+        "book",
+        "R-001",
+        "TEST-001",
+        "A",
+        "2026-11-02T13:00:00+03:00",
+        "2026-11-02T14:00:00+03:00",
+        "DSP-1"
+      ],
+      "exit_code": 0,
+      "response": {
+        "test_id": "TEST-001",
+        "ready": true,
+        "can_book": true,
+        "document_failures": [],
+        "conflicts": [],
+        "status": "APPROVED",
+        "rescheduled": true,
+        "start_at": "2026-11-02T10:00:00.000000+00:00",
+        "end_at": "2026-11-02T11:00:00.000000+00:00"
+      },
+      "error": ""
+    },
+    {
+      "step": "authorize-start",
+      "args": [
+        "start",
+        "TEST-001",
+        "ENG-1"
+      ],
+      "exit_code": 0,
+      "response": {
+        "test_id": "TEST-001",
+        "status": "RUNNING",
+        "confirmed_by": "ENG-1"
+      },
+      "error": ""
+    },
+    {
+      "step": "import-telemetry",
+      "args": [
+        "import",
+        "TEST-001",
+        "ENG-1",
+        "data/telemetry.csv"
+      ],
+      "exit_code": 0,
+      "response": {
+        "test_id": "TEST-001",
+        "status": "DRAFT",
+        "result": "FAILED",
+        "samples": 5,
+        "violation_count": 4,
+        "telemetry_sha256": "4de6e8b485f7c2b6cecd5815054371347c20e38ed942338c6f7a414909cb3a1b"
+      },
+      "error": ""
+    },
+    {
+      "step": "engineer-reads-draft",
+      "args": [
+        "protocol",
+        "TEST-001",
+        "ENG-1"
+      ],
+      "exit_code": 0,
+      "response": {
+        "protocol_id": 1,
+        "status": "DRAFT",
+        "method": "DISCRETE_RECTANGLE_V1",
+        "generated_at": "2026-12-15T10:46:24.328276+00:00",
+        "approved_at": null,
+        "approved_by": null,
+        "uploaded_by": "ENG-1",
+        "telemetry_sha256": "4de6e8b485f7c2b6cecd5815054371347c20e38ed942338c6f7a414909cb3a1b",
+        "test_id": "TEST-001",
+        "analysis": {
+          "samples": 5,
+          "max_height_m": 121.0,
+          "max_speed_m_s": 16.0,
+          "min_battery_pct": 19.0,
+          "limits": {
+            "x_min": 0.0,
+            "x_max": 100.0,
+            "y_min": 0.0,
+            "y_max": 100.0,
+            "height_max": 120.0,
+            "speed_max": 15.0,
+            "battery_min": 20.0
+          },
+          "violations": [
+            {
+              "row": 4,
+              "seq_no": 3,
+              "time_s": 2.0,
+              "code": "OUTSIDE_ZONE",
+              "actual_value": 1.0,
+              "limit_value": 0.0
+            },
+            {
+              "row": 5,
+              "seq_no": 4,
+              "time_s": 3.0,
+              "code": "HEIGHT_LIMIT",
+              "actual_value": 121.0,
+              "limit_value": 120.0
+            },
+            {
+              "row": 5,
+              "seq_no": 4,
+              "time_s": 3.0,
+              "code": "SPEED_LIMIT",
+              "actual_value": 16.0,
+              "limit_value": 15.0
+            },
+            {
+              "row": 5,
+              "seq_no": 4,
+              "time_s": 3.0,
+              "code": "LOW_BATTERY",
+              "actual_value": 19.0,
+              "limit_value": 20.0
+            }
+          ],
+          "violation_count": 4,
+          "result": "FAILED",
+          "telemetry_sha256": "4de6e8b485f7c2b6cecd5815054371347c20e38ed942338c6f7a414909cb3a1b"
+        }
+      },
+      "error": ""
+    },
+    {
+      "step": "client-cannot-read-draft",
+      "args": [
+        "protocol",
+        "TEST-001",
+        "CLIENT-1"
+      ],
+      "exit_code": 2,
+      "response": null,
+      "error": "Ошибка: Протокол недоступен для этой роли или ещё не утверждён"
+    },
+    {
+      "step": "reject-invalid-replacement",
+      "args": [
+        "import",
+        "TEST-001",
+        "ENG-1",
+        "<output>\\invalid.csv"
+      ],
+      "exit_code": 2,
+      "response": null,
+      "error": "Ошибка: Time must increase at row 3"
+    },
+    {
+      "step": "draft-survives",
+      "args": [
+        "protocol",
+        "TEST-001",
+        "ENG-1"
+      ],
+      "exit_code": 0,
+      "response": {
+        "protocol_id": 1,
+        "status": "DRAFT",
+        "method": "DISCRETE_RECTANGLE_V1",
+        "generated_at": "2026-12-15T10:46:24.328276+00:00",
+        "approved_at": null,
+        "approved_by": null,
+        "uploaded_by": "ENG-1",
+        "telemetry_sha256": "4de6e8b485f7c2b6cecd5815054371347c20e38ed942338c6f7a414909cb3a1b",
+        "test_id": "TEST-001",
+        "analysis": {
+          "samples": 5,
+          "max_height_m": 121.0,
+          "max_speed_m_s": 16.0,
+          "min_battery_pct": 19.0,
+          "limits": {
+            "x_min": 0.0,
+            "x_max": 100.0,
+            "y_min": 0.0,
+            "y_max": 100.0,
+            "height_max": 120.0,
+            "speed_max": 15.0,
+            "battery_min": 20.0
+          },
+          "violations": [
+            {
+              "row": 4,
+              "seq_no": 3,
+              "time_s": 2.0,
+              "code": "OUTSIDE_ZONE",
+              "actual_value": 1.0,
+              "limit_value": 0.0
+            },
+            {
+              "row": 5,
+              "seq_no": 4,
+              "time_s": 3.0,
+              "code": "HEIGHT_LIMIT",
+              "actual_value": 121.0,
+              "limit_value": 120.0
+            },
+            {
+              "row": 5,
+              "seq_no": 4,
+              "time_s": 3.0,
+              "code": "SPEED_LIMIT",
+              "actual_value": 16.0,
+              "limit_value": 15.0
+            },
+            {
+              "row": 5,
+              "seq_no": 4,
+              "time_s": 3.0,
+              "code": "LOW_BATTERY",
+              "actual_value": 19.0,
+              "limit_value": 20.0
+            }
+          ],
+          "violation_count": 4,
+          "result": "FAILED",
+          "telemetry_sha256": "4de6e8b485f7c2b6cecd5815054371347c20e38ed942338c6f7a414909cb3a1b"
+        }
+      },
+      "error": ""
+    },
+    {
+      "step": "approve",
+      "args": [
+        "approve",
+        "TEST-001",
+        "ENG-1"
+      ],
+      "exit_code": 0,
+      "response": {
+        "test_id": "TEST-001",
+        "status": "APPROVED",
+        "result": "FAILED",
+        "approved_by": "ENG-1"
+      },
+      "error": ""
+    },
+    {
+      "step": "client-reads-approved",
+      "args": [
+        "protocol",
+        "TEST-001",
+        "CLIENT-1"
+      ],
+      "exit_code": 0,
+      "response": {
+        "protocol_id": 1,
+        "status": "APPROVED",
+        "method": "DISCRETE_RECTANGLE_V1",
+        "generated_at": "2026-12-15T10:46:24.328276+00:00",
+        "approved_at": "2026-12-15T10:46:24.972168+00:00",
+        "approved_by": "ENG-1",
+        "uploaded_by": "ENG-1",
+        "telemetry_sha256": "4de6e8b485f7c2b6cecd5815054371347c20e38ed942338c6f7a414909cb3a1b",
+        "test_id": "TEST-001",
+        "analysis": {
+          "samples": 5,
+          "max_height_m": 121.0,
+          "max_speed_m_s": 16.0,
+          "min_battery_pct": 19.0,
+          "limits": {
+            "x_min": 0.0,
+            "x_max": 100.0,
+            "y_min": 0.0,
+            "y_max": 100.0,
+            "height_max": 120.0,
+            "speed_max": 15.0,
+            "battery_min": 20.0
+          },
+          "violations": [
+            {
+              "row": 4,
+              "seq_no": 3,
+              "time_s": 2.0,
+              "code": "OUTSIDE_ZONE",
+              "actual_value": 1.0,
+              "limit_value": 0.0
+            },
+            {
+              "row": 5,
+              "seq_no": 4,
+              "time_s": 3.0,
+              "code": "HEIGHT_LIMIT",
+              "actual_value": 121.0,
+              "limit_value": 120.0
+            },
+            {
+              "row": 5,
+              "seq_no": 4,
+              "time_s": 3.0,
+              "code": "SPEED_LIMIT",
+              "actual_value": 16.0,
+              "limit_value": 15.0
+            },
+            {
+              "row": 5,
+              "seq_no": 4,
+              "time_s": 3.0,
+              "code": "LOW_BATTERY",
+              "actual_value": 19.0,
+              "limit_value": 20.0
+            }
+          ],
+          "violation_count": 4,
+          "result": "FAILED",
+          "telemetry_sha256": "4de6e8b485f7c2b6cecd5815054371347c20e38ed942338c6f7a414909cb3a1b"
+        }
+      },
+      "error": ""
+    },
+    {
+      "step": "export-text",
+      "args": [
+        "protocol",
+        "TEST-001",
+        "CLIENT-1",
+        "--format",
+        "text"
+      ],
+      "exit_code": 0,
+      "response": "ПРОТОКОЛ ИСПЫТАНИЯ\nИспытание: TEST-001\nДанные: учебный демонстрационный набор\nОтсчётов: 5\nОтклонений: 4\nРезультат: не пройдено\nSHA-256 телеметрии: 4de6e8b485f7c2b6cecd5815054371347c20e38ed942338c6f7a414909cb3a1b\nСтрока 4, t=2 с: OUTSIDE_ZONE\nСтрока 5, t=3 с: HEIGHT_LIMIT\nСтрока 5, t=3 с: SPEED_LIMIT\nСтрока 5, t=3 с: LOW_BATTERY\nУтвердил: ENG-1, 2026-12-15T10:46:24.972168+00:00\nРезультат относится к заданным порогам и дискретным отсчётам.",
+      "error": ""
+    },
+    {
+      "step": "application-completed",
+      "args": [
+        "show",
+        "R-001",
+        "CLIENT-1"
+      ],
+      "exit_code": 0,
+      "response": {
+        "application_id": "R-001",
+        "aircraft_id": "UAV-01",
+        "requester_id": "CLIENT-1",
+        "scenario_id": "STANDARD",
+        "status": "COMPLETED",
+        "documents": [
+          {
+            "application_id": "R-001",
+            "document_type": "CHECKLIST",
+            "approved_by": "OP-1",
+            "approved": 1,
+            "expires_at": "2026-11-02T11:00:00.000000+00:00",
+            "file_uri": "demo:CHECKLIST-3"
+          },
+          {
+            "application_id": "R-001",
+            "document_type": "PILOT",
+            "approved_by": "OP-1",
+            "approved": 1,
+            "expires_at": "2026-12-31T20:59:59.000000+00:00",
+            "file_uri": "demo:PILOT"
+          },
+          {
+            "application_id": "R-001",
+            "document_type": "PROGRAM",
+            "approved_by": "OP-1",
+            "approved": 1,
+            "expires_at": "2026-11-02T21:00:00.000000+00:00",
+            "file_uri": "demo:PROGRAM"
+          }
+        ],
+        "tests": [
+          {
+            "test_id": "TEST-001",
+            "application_id": "R-001",
+            "zone_id": "A",
+            "scheduled_by": "DSP-1",
+            "start_at": "2026-11-02T10:00:00.000000+00:00",
+            "end_at": "2026-11-02T11:00:00.000000+00:00",
+            "status": "COMPLETED",
+            "started_by": "ENG-1",
+            "started_at": "2026-12-15T10:46:24.203151+00:00",
+            "protocol_status": "APPROVED",
+            "result": "FAILED"
+          }
+        ]
+      },
+      "error": ""
+    }
+  ]
+}

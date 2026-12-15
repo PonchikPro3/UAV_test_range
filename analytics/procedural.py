@@ -31,47 +31,56 @@ def validate_limits(limits):
 
 def analyze_telemetry(path, limits):
     """One pass over n samples, O(n+k) time and O(k) result memory (k events)."""
+    with Path(path).open("rb") as stream:
+        return analyze_stream(stream, limits)
+
+
+def analyze_stream(stream, limits, on_sample=None):
+    """Analyze the source bytes and optionally pass normalized samples to a caller."""
     limits = validate_limits(limits)
     count = 0
     violations = []
     previous_time = None
     max_height = max_speed = min_battery = None
     digest = hashlib.sha256()
-    with Path(path).open("rb") as stream:
-        reader = csv.DictReader(hashed_lines(stream, digest), strict=True)
-        if reader.fieldnames != COLUMNS:
-            raise ValueError("Unexpected CSV columns or column order")
-        for row_number, row in enumerate(reader, 2):
-            if None in row or any(row.get(name) in (None, "") for name in COLUMNS):
-                raise ValueError(f"Incomplete or extra fields at row {row_number}")
-            try:
-                t, x, y, height, speed, battery = [float(row[c]) for c in COLUMNS]
-            except (ValueError, TypeError) as exc:
-                raise ValueError(f"Non-numeric data at row {row_number}") from exc
-            if not all(math.isfinite(v) for v in (t, x, y, height, speed, battery)):
-                raise ValueError(f"Non-finite data at row {row_number}")
-            if t < 0 or height < 0 or speed < 0 or not 0 <= battery <= 100:
-                raise ValueError(f"Invalid physical value at row {row_number}")
-            if previous_time is not None and t <= previous_time:
-                raise ValueError(f"Time must increase at row {row_number}")
-            previous_time = t
-            count += 1
-            checks = [
-                (not (limits["x_min"] <= x <= limits["x_max"]
-                      and limits["y_min"] <= y <= limits["y_max"]), "OUTSIDE_ZONE",
-                 math.hypot(max(limits["x_min"] - x, 0, x - limits["x_max"]),
-                            max(limits["y_min"] - y, 0, y - limits["y_max"])), 0.0),
-                (height > limits["height_max"], "HEIGHT_LIMIT", height, limits["height_max"]),
-                (speed > limits["speed_max"], "SPEED_LIMIT", speed, limits["speed_max"]),
-                (battery < limits["battery_min"], "LOW_BATTERY", battery, limits["battery_min"]),
-            ]
-            for failed, code, actual, limit in checks:
-                if failed:
-                    violations.append({"row": row_number, "seq_no": count, "time_s": t,
-                                       "code": code, "actual_value": actual, "limit_value": limit})
-            max_height = height if max_height is None else max(max_height, height)
-            max_speed = speed if max_speed is None else max(max_speed, speed)
-            min_battery = battery if min_battery is None else min(min_battery, battery)
+    reader = csv.DictReader(hashed_lines(stream, digest), strict=True)
+    if reader.fieldnames != COLUMNS:
+        raise ValueError("Unexpected CSV columns or column order")
+    for row_number, row in enumerate(reader, 2):
+        if None in row or any(row.get(name) in (None, "") for name in COLUMNS):
+            raise ValueError(f"Incomplete or extra fields at row {row_number}")
+        try:
+            t, x, y, height, speed, battery = [float(row[c]) for c in COLUMNS]
+        except (ValueError, TypeError) as exc:
+            raise ValueError(f"Non-numeric data at row {row_number}") from exc
+        if not all(math.isfinite(v) for v in (t, x, y, height, speed, battery)):
+            raise ValueError(f"Non-finite data at row {row_number}")
+        if t < 0 or height < 0 or speed < 0 or not 0 <= battery <= 100:
+            raise ValueError(f"Invalid physical value at row {row_number}")
+        if previous_time is not None and t <= previous_time:
+            raise ValueError(f"Time must increase at row {row_number}")
+        previous_time = t
+        count += 1
+        if on_sample is not None:
+            on_sample(count, row_number, t, x, y, height, speed, battery)
+        checks = [
+            (not (limits["x_min"] <= x <= limits["x_max"]
+                  and limits["y_min"] <= y <= limits["y_max"]), "OUTSIDE_ZONE",
+             math.hypot(max(limits["x_min"] - x, 0, x - limits["x_max"]),
+                        max(limits["y_min"] - y, 0, y - limits["y_max"])), 0.0),
+            (height > limits["height_max"], "HEIGHT_LIMIT", height, limits["height_max"]),
+            (speed > limits["speed_max"], "SPEED_LIMIT", speed, limits["speed_max"]),
+            (battery < limits["battery_min"], "LOW_BATTERY", battery, limits["battery_min"]),
+        ]
+        for failed, code, actual, limit in checks:
+            if failed:
+                if not math.isfinite(actual):
+                    raise ValueError(f"Deviation outside numeric range at row {row_number}")
+                violations.append({"row": row_number, "seq_no": count, "time_s": t,
+                                   "code": code, "actual_value": actual, "limit_value": limit})
+        max_height = height if max_height is None else max(max_height, height)
+        max_speed = speed if max_speed is None else max(max_speed, speed)
+        min_battery = battery if min_battery is None else min(min_battery, battery)
     if count == 0:
         raise ValueError("Telemetry contains no samples")
     return {
@@ -103,14 +112,20 @@ def build_protocol(test_id, analysis):
 
 def render_text(protocol):
     a = protocol["analysis"]
-    lines = ["ПРОЕКТ ПРОТОКОЛА ИСПЫТАНИЯ", f"Испытание: {protocol['test_id']}",
+    draft = protocol["status"] == "DRAFT"
+    title = "ПРОЕКТ ПРОТОКОЛА ИСПЫТАНИЯ" if draft else "ПРОТОКОЛ ИСПЫТАНИЯ"
+    lines = [title, f"Испытание: {protocol['test_id']}",
              "Данные: учебный демонстрационный набор", f"Отсчётов: {a['samples']}",
              f"Отклонений: {a['violation_count']}",
              "Результат: " + ("пройдено" if a["result"] == "PASSED" else "не пройдено"),
              f"SHA-256 телеметрии: {protocol['telemetry_sha256']}"]
     for v in a["violations"]:
         lines.append(f"Строка {v['row']}, t={v['time_s']:g} с: {v['code']}")
-    lines.append("Результат относится к заданным порогам и дискретным отсчётам; требуется проверка инженером.")
+    if draft:
+        lines.append("Результат относится к заданным порогам и дискретным отсчётам; требуется проверка инженером.")
+    else:
+        lines.append(f"Утвердил: {protocol['approved_by']}, {protocol['approved_at']}")
+        lines.append("Результат относится к заданным порогам и дискретным отсчётам.")
     return "\n".join(lines) + "\n"
 
 
